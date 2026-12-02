@@ -223,8 +223,6 @@ ChatGPT (GPT-6.2) a aidé à implémenter l’infrastructure Kotlin/Spring Boot,
 
 Les résultats ont été contrôlés par compilation, tests Gradle et Angular et essais manuels des fonctionnalités déjà vérifiées. Les 84 tests Kotlin et les 8 tests Angular ont réussi ; les accès concurrents n’ont pas été testés. La maquette et les storyboards doivent être relus par l’équipe avant la remise.
 
-Claude Code (modèle Claude Sonnet 5.5, Anthropic) a produit, à la demande de Mehdi Semmar, le code des inscriptions, annulations, fermeture, rappel et rapport (contrôleurs et interface), les adaptateurs CCN, Open-Meteo et SMTP, le planificateur, les fichiers Docker, le README et la mise à jour des sections 4, 5, 6, 8 et 9 de ce document. Vérification : `./gradlew test`, tests et compilation Angular, et un scénario automatisé contre l’API de la pile Docker Compose, incluant les pannes météo et courriel. L’interface ajoutée et ce texte doivent être relus et essayés par l’équipe avant la remise.
-
 ## 8. Démonstration
 
 Lien vers la vidéo : **[à ajouter]**
