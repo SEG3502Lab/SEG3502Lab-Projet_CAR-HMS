@@ -20,6 +20,20 @@
 
       @if (auth.isAuthenticated()) {
 
+        <a
+          routerLink="/my-hikes"
+          routerLinkActive="active">
+          {{ auth.isAdministrator() ? 'Gestion des randonnées' : 'Inscriptions' }}
+        </a>
+
+        @if (auth.isAdministrator()) {
+          <a
+            routerLink="/reports"
+            routerLinkActive="active">
+            Rapports
+          </a>
+        }
+
         @if (!auth.isAdministrator()) {
           <a
             routerLink="/profile"

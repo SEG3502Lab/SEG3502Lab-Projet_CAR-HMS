@@ -18,10 +18,17 @@ import { Admin }
 import { CreateHike }
   from './features/create-hike/create-hike';
 
+import { MyHikes }
+  from './features/my-hikes/my-hikes';
+
+import { Reports }
+  from './features/reports/reports';
+
 import {
   hikerGuard,
   organizerGuard,
-  administratorGuard
+  administratorGuard,
+  authenticatedGuard
 } from './core/auth.guard';
 
 export const routes: Routes = [
@@ -64,6 +71,20 @@ export const routes: Routes = [
     component: CreateHike,
     canActivate: [organizerGuard],
     title: 'Créer une randonnée | CAR-HMS'
+  },
+
+  {
+    path: 'my-hikes',
+    component: MyHikes,
+    canActivate: [authenticatedGuard],
+    title: 'Inscriptions | CAR-HMS'
+  },
+
+  {
+    path: 'reports',
+    component: Reports,
+    canActivate: [administratorGuard],
+    title: 'Rapports | CAR-HMS'
   },
 
   {

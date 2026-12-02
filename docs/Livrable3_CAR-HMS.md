@@ -8,7 +8,7 @@
 |---|---|
 | Équipe | 2 |
 | Projet | Cairn (CAR-HMS) |
-| Date |  |
+| Date | 9 décembre 2026 |
 | Cours | SEG 3502 |
 | Professeur | Kalonji Kalala |
 | Livrable | 3 - Infrastructure et système complet |
@@ -21,7 +21,7 @@
 
 ## 2. Résumé
 
-Destiné aux correcteurs de SEG 3502, ce document présente l’intégration de CAR-HMS avec Angular, Spring Boot et PostgreSQL, ses décisions architecturales, ses mécanismes de qualité et son interface.
+Destiné aux correcteurs de SEG 3502, ce document présente l’intégration de CAR-HMS avec Angular, Spring Boot, PostgreSQL et Docker Compose, ses décisions architecturales, ses mécanismes de qualité et son interface.
 
 ## 3. Description de l’équipe et des rôles
 
@@ -43,6 +43,12 @@ Les hypothèses du livrable 2 restent applicables.
 | H23 | Comptes, codes et sentiers fictifs de démonstration ; sentiers initialisés avec `demo` et `local-dev`. | Tester avant l’intégration CCN ; ne pas réutiliser ces données fictives en production. |
 | H24 | REST/JSON, `LocalDateTime` et durées ISO 8601. | Interopérabilité Angular/Kotlin. |
 | H25 | Doubles de test conservés ; base H2 distincte. | Isoler les contrats de PostgreSQL. |
+| H26 | Les sentiers sont la réplication des segments « randonnée » du parc de la Gatineau publiés par la CCN, regroupés par nom ; un sentier prend la difficulté la plus élevée de ses segments, ou « modéré » si elle est inconnue. Les segments sans nom sont ignorés. | La CCN publie des segments et non des sentiers. |
+| H27 | Saison « été » : 1er mai au 31 octobre ; « hiver » : 1er décembre au 31 mars ; sinon toute l’année. Le point de départ est décrit par le nom et le secteur du sentier. | La CCN ne publie ni dates de saison ni points de départ. |
+| H28 | La prévision météo porte sur le parc de la Gatineau (45,51 N ; 75,85 O). | Aucune coordonnée de point de départ dans le domaine. |
+| H29 | Le planificateur s’exécute chaque minute : fermeture à la date limite, rappel dans les 24 heures précédant le départ, passage à « terminée » après la durée prévue. L’administrateur peut déclencher ces actions manuellement. | Cas d’utilisation temporels testables. |
+| H30 | Le rapport compte les randonnées déjà parties (participants = inscriptions confirmées) et les randonnées annulées dont la date est dans la période. | Une sortie future n’est pas encore une utilisation du sentier. |
+| H31 | Un courriel non remis est réessayé à partir d’une file en mémoire ; l’opération métier réussit. | Une panne de courriel ne doit pas bloquer le système ; la file est perdue au redémarrage. |
 
 ### 4.1 Modifications des couches existantes
 
@@ -53,7 +59,11 @@ Les hypothèses du livrable 2 restent applicables.
 | `RegisterHikerImpl` | Transaction unique pour le randonneur, le code d’invitation et le compte. |
 | `HikesFacade` | Transactions autour des opérations de l’agrégat ; annotation Spring dans une façade déjà gérée par Spring, sans modification des règles métier. |
 
-Les entités JPA restent distinctes des entités métier. Les modifications de l’intégration finale seront ajoutées ici.
+| `GenerateTrailUsageReport` | Nouvelle commande applicative (administrateur) qui alimente le service de domaine du rapport, non réalisé au livrable 2. |
+| `HikeConsultation` | Lecture des randonnées selon l’utilisateur, dont les randonnées complètes admissibles à la liste d’attente. |
+| `HikeAutomation` | Sélection des randonnées à fermer, rappeler ou terminer ; le déclenchement reste dans l’infrastructure. |
+
+Les règles du domaine n’ont pas été modifiées à l’intégration finale. Les entités JPA restent distinctes des entités métier.
 
 ## 5. Justification architecturale
 
@@ -78,7 +88,7 @@ flowchart LR
 |---|---|
 | Authentification et autorisation | Spring Security, BCrypt, session HTTP et CSRF. `CurrentUserService` fournit l’identité ; les contrôleurs utilisent celle-ci plutôt que les courriels transmis par le client. Le serveur contrôle les rôles, l’identité et les certifications. Les guards Angular adaptent la navigation ; la déconnexion invalide la session. Exceptions publiques : H22. |
 | Confidentialité | Mots de passe hachés, configuration PostgreSQL par environnement, profils accessibles au propriétaire ou à l’administrateur autorisé, résumés publics sans données personnelles de profil. HTTPS, protection des volumes et sauvegardes restent à configurer pour un déploiement réel. |
-| Indisponibilité des services externes | Adaptateurs isolant les fournisseurs ; sentiers persistés localement ; interception de `WeatherServiceUnavailableException` pour envoyer un rappel sans alerte météo. Les fournisseurs réels et les scénarios de panne restent à intégrer ; le courriel de développement est simulé. |
+| Indisponibilité des services externes | Adaptateurs isolant les fournisseurs ; sentiers persistés localement ; interception de `WeatherServiceUnavailableException` pour envoyer un rappel sans alerte météo. Open-Meteo (météo) et SMTP (courriel, Mailpit dans Docker Compose) ont des délais d’attente bornés. Météo injoignable : le rappel part sans alerte. SMTP injoignable : l’opération réussit et le courriel est réessayé (H31). CCN injoignable : les sentiers persistés, ou la copie locale, sont utilisés. |
 
 ### 5.3 Concurrence et déploiement
 
@@ -107,37 +117,37 @@ sequenceDiagram
     API-->>B: Inscription refusée
 ```
 
-Ce scénario décrit le comportement attendu, non un test de concurrence réussi. Les accès simultanés aux profils, les rappels et le planificateur restent à vérifier lors de l’intégration.
+Ce scénario décrit le comportement attendu ; aucun test de charge ou de concurrence n’a été effectué. Le planificateur traite chaque randonnée dans sa propre transaction : le verrou et les règles du domaine empêchent une double fermeture ou un double rappel.
 
 #### Diagramme de déploiement
 
-Le déploiement cible sépare frontend, backend et base privée ; `/api` est relayé vers le backend, qui héberge le planificateur.
+Docker Compose lance quatre conteneurs. Nginx sert la SPA et relaie `/api` au backend, qui héberge le planificateur ; la base n’est pas exposée à l’hôte.
 
 ```mermaid
 flowchart LR
-    U[Navigateur utilisateur]
-    subgraph DC[Hôte Docker Compose - configuration cible]
-        F[Conteneur frontend Angular / serveur Web]
-        B[Conteneur backend Spring Boot / REST / planificateur]
-        D[(Conteneur PostgreSQL)]
-        V[(Volume persistant)]
-        F -->|HTTP interne /api| B
-        B -->|JDBC / 5432| D
+    U[Navigateur]
+    subgraph DC[Hôte Docker Compose]
+        F[frontend : Nginx + Angular]
+        B[backend : Spring Boot + planificateur]
+        D[(db : PostgreSQL)]
+        M[mail : Mailpit]
+        V[(volume db-data)]
+        F -->|HTTP /api, 8080| B
+        B -->|JDBC 5432| D
+        B -->|SMTP 1025| M
         D --- V
     end
-    U -->|HTTP ou HTTPS| F
-    B -->|HTTP / API| NCC[CCN]
-    B -->|HTTP / API| W[Météo]
-    B -->|API ou SMTP| M[Courriel]
+    U -->|HTTP 4200| F
+    U -->|HTTP 8025, boîte de courriel| M
+    B -->|HTTPS REST| NCC[API ArcGIS de la CCN]
+    B -->|HTTPS REST| W[Open-Meteo]
 ```
-
-Le diagramme sera aligné sur le Docker Compose final. En développement : Angular 4200, Spring Boot 8080, PostgreSQL 5433 (port hôte).
 
 ## 6. Conception de l’expérience utilisateur
 
 ### 6.1 Maquette filaire de l’interface
 
-La navigation dépend du rôle. La maquette représente la consultation par un randonneur connecté ; l’action d’inscription est prévue pour l’intégration finale. Les données illustratives ne sont pas des données CCN validées.
+La navigation dépend du rôle. La maquette représente la consultation par un randonneur connecté ; l’inscription est accessible par le lien « S’inscrire » et la page « Inscriptions ». Les données illustratives ne sont pas des données CCN validées.
 
 ![Maquette filaire de l'interface CAR-HMS](images/maquette-randonnees.png)
 *Figure 1 — Maquette filaire de la page de consultation des randonnées.*
@@ -145,9 +155,9 @@ La navigation dépend du rôle. La maquette représente la consultation par un r
 | Rôle | Navigation et actions |
 |---|---|
 | Visiteur | Randonnées, Connexion, Inscription au club par invitation. |
-| Randonneur | Randonnées, Mon profil, Déconnexion ; inscription aux randonnées et gestion de ses inscriptions après intégration. |
-| Organisateur | Navigation du randonneur et Créer une randonnée ; annulation de ses randonnées après intégration. |
-| Administrateur | Randonnées, Administration, Déconnexion ; annulation autorisée et rapport après intégration. |
+| Randonneur | Randonnées, Mon profil, Déconnexion ; page « Inscriptions » : s’inscrire, rejoindre la liste d’attente et annuler son inscription. |
+| Organisateur | Navigation du randonneur et Créer une randonnée ; annulation de ses randonnées avec motif. |
+| Administrateur | Randonnées, Administration, Déconnexion ; gestion des randonnées (annuler, fermer, rappeler, planificateur) et Rapports. |
 
 Les formulaires présentent des champs obligatoires et des messages de succès ou d’erreur ; le serveur valide les règles métier et les droits. Les cartes s’adaptent aux écrans étroits.
 
@@ -189,7 +199,7 @@ flowchart TD
 
 ### 6.5 Storyboard - S’inscrire à une randonnée
 
-Flux cible : authentification, adhésion active, niveau compatible et confirmation ; inscription ou position d’attente communiquée par courriel.
+Flux : authentification, adhésion active, niveau compatible et confirmation ; inscription ou position d’attente communiquée par courriel.
 
 ```mermaid
 flowchart TD
@@ -205,17 +215,25 @@ flowchart TD
     G --> H
 ```
 
-Les randonnées complètes admissibles à la liste d’attente devront être accessibles aux membres ; la consultation publique reste limitée aux randonnées ouvertes.
+Les randonnées complètes admissibles à la liste d’attente sont accessibles aux membres dans la page « Inscriptions » ; la consultation publique reste limitée aux randonnées ouvertes.
 
 ## 7. Déclaration relative à l’IA générative
 
 ChatGPT (GPT-6.2) a aidé à implémenter l’infrastructure Kotlin/Spring Boot, la persistance JPA, la sécurité, les transactions et le frontend Angular, ainsi qu’à rédiger la documentation et les storyboards. Son outil de génération d’images a produit la maquette filaire de la section 6.1 à partir des exigences et de la structure de CAR-HMS.
 
-Les résultats ont été contrôlés par compilation, tests Gradle et Angular et essais manuels des fonctionnalités déjà vérifiées. Les 84 tests Kotlin et les 8 tests Angular ont réussi ; la création de randonnée de bout en bout et les accès concurrents restent à confirmer. La maquette et les storyboards doivent être relus par l’équipe avant la remise.
+Les résultats ont été contrôlés par compilation, tests Gradle et Angular et essais manuels des fonctionnalités déjà vérifiées. Les 84 tests Kotlin et les 8 tests Angular ont réussi ; les accès concurrents n’ont pas été testés. La maquette et les storyboards doivent être relus par l’équipe avant la remise.
+
+Claude Code (modèle Claude Sonnet 5.5, Anthropic) a produit, à la demande de Mehdi Semmar, le code des inscriptions, annulations, fermeture, rappel et rapport (contrôleurs et interface), les adaptateurs CCN, Open-Meteo et SMTP, le planificateur, les fichiers Docker, le README et la mise à jour des sections 4, 5, 6, 8 et 9 de ce document. Vérification : `./gradlew test`, tests et compilation Angular, et un scénario automatisé contre l’API de la pile Docker Compose, incluant les pannes météo et courriel. L’interface ajoutée et ce texte doivent être relus et essayés par l’équipe avant la remise.
 
 ## 8. Démonstration
 
-
+Lien vers la vidéo : **[à ajouter]**
 
 ## 9. Références
 
+- Énoncé du livrable 3 et cahier des charges CAR-HMS, SEG 3502, automne 2026.
+- Commission de la capitale nationale, [Paths and Trails](https://open.canada.ca/data/en/dataset/bbe5770e-a82c-4a8f-a344-0e895f3e2c40), Licence du gouvernement ouvert - Canada.
+- [Open-Meteo](https://open-meteo.com/en/docs), prévisions météorologiques.
+- [Mailpit](https://mailpit.axllent.org/), serveur SMTP de test.
+- [Spring Boot](https://docs.spring.io/spring-boot/), [Spring Security](https://docs.spring.io/spring-security/reference/), [Angular](https://angular.dev/), [PostgreSQL](https://www.postgresql.org/docs/), [Docker Compose](https://docs.docker.com/compose/).
+- [Guide de déclaration de l’usage de l’IA](https://llm-guidelines.org/guidelines/declare-usage/).

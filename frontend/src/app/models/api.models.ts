@@ -114,3 +114,39 @@ export interface RecordCertificationRequest {
 export interface ApiError {
   message: string;
 }
+
+export interface MemberHike {
+  hikeId: string;
+  title: string;
+  description: string;
+  trailName: string;
+  trailhead: string;
+  difficulty: string;
+  startDateTime: string;
+  registrationDeadline: string;
+  status: string;
+  remainingSpots: number;
+  reminderSent: boolean;
+  signUpId: string | null;
+  signUpStatus: string | null;
+  waitlistPosition: number | null;
+  canSignUp: boolean;
+  canCancelSignUp: boolean;
+  canCancelHike: boolean;
+}
+
+export interface TrailUsageReport {
+  trailId: string;
+  trailName: string;
+  from: string;
+  to: string;
+  hikeCount: number;
+  participantCount: number;
+  cancelledHikeCount: number;
+}
+
+export interface SchedulerRun {
+  closed: number;
+  reminded: number;
+  completed: number;
+}

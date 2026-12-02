@@ -7,6 +7,7 @@ import {
 
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 import { HikeService } from '../../core/hike.service';
 import { AuthService } from '../../core/auth.service';
@@ -19,7 +20,8 @@ import {
   selector: 'app-browse-hikes',
   imports: [
     FormsModule,
-    DatePipe
+    DatePipe,
+    RouterLink
   ],
   templateUrl: './browse-hikes.html',
   styleUrl: './browse-hikes.css'

@@ -1,0 +1,12 @@
+.list {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}

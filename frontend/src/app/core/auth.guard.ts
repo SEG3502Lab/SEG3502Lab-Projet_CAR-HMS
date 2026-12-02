@@ -78,3 +78,14 @@ export const administratorGuard: CanActivateFn = () => {
     })
   );
 };
+
+/** Tout utilisateur connecté. */
+export const authenticatedGuard: CanActivateFn = () => {
+
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  return auth.restoreSession().pipe(
+    map(user => user ? true : router.createUrlTree(['/login']))
+  );
+};

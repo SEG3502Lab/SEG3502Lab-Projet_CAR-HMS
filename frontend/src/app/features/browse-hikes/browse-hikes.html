@@ -167,6 +167,14 @@
 
             </dl>
 
+            @if (!auth.isAuthenticated()) {
+              <a routerLink="/login">Connectez-vous pour vous inscrire</a>
+            } @else {
+              <a routerLink="/my-hikes">
+                {{ auth.isAdministrator() ? 'Gérer' : 'S’inscrire' }}
+              </a>
+            }
+
           </article>
 
         }

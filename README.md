@@ -2,19 +2,62 @@
 
 Projet de session du cours SEG 3502 (automne 2026), équipe 2.
 
-Cairn est un système de gestion d'événements de randonnée. Les randonneurs s'inscrivent aux sorties, les organisateurs certifiés les créent et les administrateurs gèrent les adhésions. Pour l'instant, le dépôt contient le domaine et les contrats Cucumber. La persistance et l'interface arrivent au livrable 3.
+Cairn est un système de gestion d'événements de randonnée : Angular, Kotlin/Spring Boot et PostgreSQL.
 
-## Pour lancer le projet
+## Lancer l'application
 
-Il faut Java 21. Gradle est fourni avec le wrapper.
+Il faut Docker avec Docker Compose.
 
 ```bash
-./gradlew test
+docker compose up --build
 ```
 
-Cette commande compile le projet et exécute les 68 scénarios des contrats. Le rapport se trouve ensuite dans `build/reports/tests/test/index.html`.
+- Application : http://localhost:4200
+- Courriels envoyés (Mailpit) : http://localhost:8025
+- Repartir d'une base vide : `docker compose down -v`
 
-L'application ne démarre pas encore avec `bootRun` : les fabriques, les dépôts et les services externes n'ont que des stubs dans les sources de test.
+Le mot de passe de la base se change avec la variable `DB_PASSWORD`.
+
+## Comptes de test (profil `demo`, données fictives)
+
+| Rôle | Courriel | Mot de passe |
+|---|---|---|
+| Administrateur | admin@carhms.ca | Admin123! |
+| Organisateur | organizer@carhms.ca | Organizer123! |
+| Randonneur | hiker@carhms.ca | Hiker123! |
+
+Codes d'invitation (usage unique) : `CAIRN-001` à `CAIRN-005`.
+
+## Déclencher la fermeture et le rappel sans attendre
+
+Le planificateur tourne chaque minute (`SCHEDULER_DELAY_MS`). Pour tester :
+
+1. En organisateur, créer une randonnée qui part dans moins de 24 heures, avec une date limite dans 2 minutes.
+2. En administrateur, ouvrir « Gestion des randonnées » : « Envoyer le rappel » fonctionne immédiatement ; « Fermer » et « Exécuter le planificateur maintenant » agissent une fois la date limite atteinte.
+3. Consulter les courriels dans Mailpit.
+
+Les boutons ne contournent pas les règles métier.
+
+## Simuler des services indisponibles
+
+```bash
+# Météo : le rappel part sans alerte
+WEATHER_URL=http://invalide.invalid docker compose up -d backend
+# Courriel : les opérations réussissent, l'envoi est réessayé
+docker compose stop mail
+docker compose start mail
+```
+
+Relancer `docker compose up -d backend` pour rétablir la météo. Les sentiers viennent de l'API de la CCN ; si elle ne répond pas, la copie de `src/main/resources/ncc/` est utilisée.
+
+## Développement et tests
+
+Java 21 et Node 22 ou plus récent.
+
+```bash
+./gradlew test                      # contrats Cucumber et tests Kotlin
+cd frontend && npm ci && npm test -- --watch=false
+```
 
 ## Organisation du code
 
@@ -24,6 +67,7 @@ src/main/kotlin/CAR_HMS
 │   ├── dtos                  requêtes et résultats
 │   ├── services              courriel, météo, utilisateur connecté, etc.
 │   └── usecases              commandes et leur implémentation
+├── infrastructure            web, sécurité, persistance, services externes, planificateur
 └── domain
     ├── common                noyau partagé
     ├── hikes                 randonnées et inscriptions
@@ -46,7 +90,8 @@ Le workflow **Contrats Cucumber** exécute les contrats sur GitHub Actions. Il s
 
 ## Documentation
 
-Le rapport du livrable 2 est dans [`docs/Livrable2_CAR-HMS.md`](docs/Livrable2_CAR-HMS.md). On y trouve le modèle du domaine, les diagrammes de séquence et nos décisions de conception.
+- [Livrable 2 : domaine](docs/Livrable2_CAR-HMS.md)
+- [Livrable 3 : infrastructure et système complet](docs/Livrable3_CAR-HMS.md)
 
 ## Équipe
 

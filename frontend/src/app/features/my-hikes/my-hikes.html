@@ -1,0 +1,92 @@
+<h1>Inscriptions et gestion des randonnées</h1>
+
+@if (errorMessage()) {
+  <div class="error-message" role="alert">{{ errorMessage() }}</div>
+}
+
+@if (successMessage()) {
+  <div class="success-message" role="status">{{ successMessage() }}</div>
+}
+
+@if (auth.isAdministrator()) {
+  <button type="button" class="secondary-button" [disabled]="saving()" (click)="runScheduler()">
+    Exécuter le planificateur maintenant
+  </button>
+}
+
+@if (hikes().length === 0) {
+  <div class="card empty-state">Aucune randonnée à afficher.</div>
+}
+
+<div class="list">
+  @for (hike of hikes(); track hike.hikeId) {
+    <article class="card">
+      <h2>{{ hike.title }}</h2>
+      <p>{{ hike.description }}</p>
+      <p>
+        {{ hike.trailName }} · {{ hike.difficulty }} · {{ hike.status }}<br>
+        Départ : {{ hike.startDateTime | date:'dd/MM/yyyy HH:mm' }} ({{ hike.trailhead }})<br>
+        Date limite : {{ hike.registrationDeadline | date:'dd/MM/yyyy HH:mm' }}<br>
+        Places restantes : {{ hike.remainingSpots }}
+        @if (hike.reminderSent) { · rappel envoyé }
+      </p>
+
+      @if (hike.signUpStatus) {
+        <p><strong>
+          Votre inscription : {{ hike.signUpStatus }}
+          @if (hike.waitlistPosition) { (position {{ hike.waitlistPosition }}) }
+        </strong></p>
+      }
+
+      <div class="actions">
+        @if (hike.canSignUp) {
+          @if (confirming() === hike.hikeId) {
+            <button type="button" class="primary-button" [disabled]="saving()" (click)="signUp(hike)">
+              Confirmer
+            </button>
+            <button type="button" class="secondary-button" (click)="confirming.set('')">Retour</button>
+          } @else {
+            <button type="button" class="primary-button" (click)="confirming.set(hike.hikeId)">
+              {{ hike.remainingSpots > 0 ? 'S’inscrire' : 'Rejoindre la liste d’attente' }}
+            </button>
+          }
+        }
+
+        @if (hike.canCancelSignUp) {
+          <button type="button" class="secondary-button" [disabled]="saving()" (click)="cancelSignUp(hike)">
+            Annuler mon inscription
+          </button>
+        }
+
+        @if (hike.canCancelHike && cancelling() !== hike.hikeId) {
+          <button type="button" class="secondary-button" (click)="cancelling.set(hike.hikeId)">
+            Annuler la randonnée
+          </button>
+        }
+
+        @if (auth.isAdministrator()) {
+          <button type="button" class="secondary-button" [disabled]="saving()" (click)="closeHike(hike)">
+            Fermer
+          </button>
+          <button type="button" class="secondary-button" [disabled]="saving()" (click)="sendReminder(hike)">
+            Envoyer le rappel
+          </button>
+        }
+      </div>
+
+      @if (cancelling() === hike.hikeId) {
+        <div class="form-group">
+          <label [for]="'reason-' + hike.hikeId">Motif d’annulation</label>
+          <input [id]="'reason-' + hike.hikeId" [(ngModel)]="reason">
+        </div>
+        <div class="actions">
+          <button type="button" class="primary-button"
+                  [disabled]="saving() || !reason.trim()" (click)="cancelHike(hike)">
+            Confirmer l’annulation
+          </button>
+          <button type="button" class="secondary-button" (click)="cancelling.set('')">Retour</button>
+        </div>
+      }
+    </article>
+  }
+</div>
